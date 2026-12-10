@@ -597,7 +597,7 @@
 - name: vlm-shot-descriptions
   dir: templates/vlm-shot-descriptions
   cluster_env:
-    image_uri: anyscale/ray-llm:2.55.1-py311-cu128
+    image_uri: anyscale/ray-llm:2.60.1-py312-cu130
   compute_config:
     AWS: configs/vlm-shot-descriptions/aws.yaml
     GCP: configs/vlm-shot-descriptions/gce.yaml

@@ -1,15 +1,9 @@
-# Head node (CPU only)
 head_node_type:
   name: head
   instance_type: m5.2xlarge
-  resources:
-    cpu: 0
-    gpu: 0
 
-# Worker nodes with L4 GPUs
 worker_node_types:
-  - name: gpu-worker-4xL4
-    instance_type: g6.12xlarge  # 4x L4 GPUs
-    min_workers: 0
-    max_workers: 2
-    use_spot: false
+  - name: gpu-worker
+    instance_type: g6e.4xlarge   # 1x L40S 48GB, 16 vCPU
+    min_workers: 2
+    max_workers: 4

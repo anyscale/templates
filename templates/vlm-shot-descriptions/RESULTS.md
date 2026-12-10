@@ -12,6 +12,18 @@ Status: IN PROGRESS. This file is updated as each step finishes.
 | Serve | `03_serve.ipynb` | pending | |
 | Shot detection + batch | `01_batch_baseline.ipynb` | pending | |
 
+## 02 · Fine-tune results
+
+(filled in when the notebook finishes)
+
+## 03 · Serve results
+
+(filled in when the notebook finishes)
+
+## 01 · Shot detection + batch results
+
+(filled in when the notebook finishes)
+
 ## Model choice: Qwen/Qwen3-VL-8B-Instruct (fallback from Qwen3.5-9B)
 
 The plan: try Qwen3.5-9B first, and fall back to Qwen3-VL-8B-Instruct if any gate fails within 30 min. Both models were tested in parallel, one L40S each (dev smoke test, about 10 min).
