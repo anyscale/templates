@@ -72,7 +72,7 @@ For the customer: fine-tuning makes Qwen write in *your* schema and house style.
 `serve.run` in the workspace (no Anyscale service). It runs one `LLMConfig` with `lora_config` and 2 replicas, one per L40S. `model="shots"` is the base model and `model="shots:shots-lora"` the adapter from 02, loaded from `$ANYSCALE_ARTIFACT_STORAGE` by name. **LoRA loading in Serve worked on the first try, so the "merge and serve two models" fallback was not needed.**
 
 **Run 1** (01:56 → 02:00 ET), no errors:
-- **Served vs batch: same start, then drift.** The served fine-tuned answer equals the batch answer from notebook 02 until the last `editing` item. The base answer drifts after its first lines. Greedy decoding is deterministic per engine, but batch (Ray Data LLM, batches of 8) and online (Serve, about 16 concurrent requests) run different batch sizes, and bf16 GPU kernels add numbers in a different order for different batch sizes. vLLM 0.29 has `VLLM_BATCH_INVARIANT=1` for bit-identical output at some throughput cost; it was not used tonight. The notebook prints both answers, `identical: True/False`, and a per-field ROUGE-L between them.
+- **Served vs batch: same start, then drift.** The served fine-tuned answer equals the batch answer from notebook 02 until the last `editing` item. The base answer drifts after its first lines. Greedy decoding is deterministic per engine, but batch (Ray Data LLM, batches of 8) and online (Serve, about 16 concurrent requests) run different batch sizes, and bf16 GPU kernels add numbers in a different order for different batch sizes. `VLLM_BATCH_INVARIANT=1` was tested later and did not fix this (see below). The notebook prints both answers, `identical: True/False`, and a per-field ROUGE-L between them.
 - **Load test** (50 held-out clips × 2 model IDs, 16 concurrent, streaming):
 
 | model | requests | TTFT p50 / p90 | TPOT p50 | output tokens/s |
@@ -136,7 +136,7 @@ Notes:
 | Ray Data LLM on video clips (02 "before" cells, Qwen3-VL-8B, LoRA enabled, 3 shots) | pass, 243 s including engine start-up; previews rendered |
 | Same check with Qwen3.5-9B | stalled in vLLM LoRA setup for 30 min, then stopped |
 | 2-worker DDP + forced crash at step 15 + resume (02 training cells, 40 rows) | pass, 95 s: checkpoint at step 10 → crash on rank 1 at step 15 → `FailureConfig` restarted both workers → "resumed from step 10: epoch 0, skipping 10 batches" → finished at step 20 (loss 1.77 → 1.54). Two bugs found and fixed on the way (see below). |
-| PySceneDetect in its own `runtime_env` (01 cells, 2 raw videos) | pass, 27 s, about 100 shots. Needed `scenedetect[opencv-headless]==0.6.4`: 0.7.4 hard-requires desktop `opencv-python`, which needs `libGL`, and the image doesn't have it. |
+| PySceneDetect in its own `runtime_env` (01 cells, 2 raw videos) | pass, 27 s, 36 shots. Needed `scenedetect[opencv-headless]==0.6.4`: 0.7.4 hard-requires desktop `opencv-python`, which needs `libGL`, and the image doesn't have it. |
 
 ## Bugs found by the dev checks
 
