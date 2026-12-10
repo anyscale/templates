@@ -126,8 +126,23 @@ The plan: try Qwen3.5-9B first, and fall back to Qwen3-VL-8B-Instruct if any gat
 
 Notes:
 - Qwen3.5 has a thinking mode that is on by default. Every path still turns it off (Qwen3-VL ignores the flag), so swapping back needs no other change: `enable_thinking=False` (training chat template, `chat_template_stage` in Ray Data LLM, `chat_template_kwargs` in Serve requests).
-- transformers runs the Qwen3.5 linear-attention layers with its reference PyTorch kernels (`flash-linear-attention` and `causal-conv1d` are not installed). That is correct but slower and uses more memory. We did not add those packages, to keep the stack to the stock `ray-llm` image plus `peft`.
+- Without `flash-linear-attention`, transformers runs the Qwen3.5 linear-attention layers with reference PyTorch kernels, which are correct but slower and use more memory. The 8B demo doesn't need it. It was installed later only for the optional 9B check below; it is not in `requirements.txt`.
 - One example is 16 frames at 448×252 → about 1,030 prompt tokens (about 1,000 of them video) plus 100 to 300 answer tokens.
+
+## Optional: Qwen3.5-9B revisited (after the core; the 8B notebooks stay the demo)
+
+Dev script `_dev_checks/dev_qwen35.py`, 02:26 → 02:36 ET. It runs notebook 02's real training cells with the model swapped to `Qwen/Qwen3.5-9B`, under a separate run name (`qwen35-lora-232623`) and separate output paths, then base vs LoRA on the same 50 held-out scenes with plain `vllm.LLM`. The only change from the earlier failed attempt: **`flash-linear-attention` 0.6.1 installed** (registered for all workspace nodes; transformers uses it on the GPU workers). `causal-conv1d` is still not installed.
+
+- **2-worker DDP training now fits:** peak 42.9 GB per rank (of 44.5 GB usable), versus out of memory before. 470 steps in 419 s (about 0.9 s per step, against 0.5 s for the 8B). Final loss 0.50.
+
+| Qwen3.5-9B | json_valid | title | activities | props | mood | editing | list items |
+|---|---|---|---|---|---|---|---|
+| base | 1.00 | 0.05 | 0.10 | 0.18 | 0.02 | 0.05 | 7.4 |
+| fine-tuned | 1.00 | 0.23 | 0.11 | **0.17** | 0.08 | **0.12** | 5.5 |
+| (8B fine-tuned, for reference) | 1.00 | 0.24 | 0.11 | 0.11 | 0.09 | 0.08 | 4.3 |
+
+- The fine-tuned 9B reads on-screen text and matches the labels on the showcase shots: `"editing": ["Title card “THE GEOGRAPHY BIBLE” appears over a cartoon globe.", ...]`, `"Text overlay: '2. Tasmania's air'"`, `"Text overlay '1. Wildlife'"`, `"props": ["Koala", "Kangaroos", "Emu", "Quokka", "Sign warning of snakes"]`. Its base answers come wrapped in ```` ```json ```` fences, which the scorer strips.
+- Still open: Ray Data LLM and Ray Serve LLM with Qwen3.5 + LoRA (Ray Data LLM stalled earlier). See the next check.
 
 ## Dev checks run before the real notebooks
 
