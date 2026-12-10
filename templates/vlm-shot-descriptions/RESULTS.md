@@ -38,8 +38,13 @@ Notes:
 |---|---|
 | Ray Data LLM on video clips (02 "before" cells, Qwen3-VL-8B, LoRA enabled, 3 shots) | pass, 243 s including engine start-up; previews rendered |
 | Same check with Qwen3.5-9B | stalled in vLLM LoRA setup for 30 min, then stopped |
-| 2-worker DDP + forced crash at step 15 + resume (02 training cells, 40 rows) | running |
-| PySceneDetect in its own `runtime_env` (01 cells, 2 raw videos) | running |
+| 2-worker DDP + forced crash at step 15 + resume (02 training cells, 40 rows) | pass, 95 s: checkpoint at step 10 → crash on rank 1 at step 15 → `FailureConfig` restarted both workers → "resumed from step 10: epoch 0, skipping 10 batches" → finished at step 20 (loss 1.77 → 1.54). Two bugs found and fixed on the way (see below). |
+| PySceneDetect in its own `runtime_env` (01 cells, 2 raw videos) | pass, 27 s, about 100 shots. Needed `scenedetect[opencv-headless]==0.6.4`: 0.7.4 hard-requires desktop `opencv-python`, which needs `libGL`, and the image doesn't have it. |
+
+## Bugs found by the dev checks
+
+- **Resume put optimizer state on the CPU.** The first version loaded the optimizer state before `prepare_model` moved the model to the GPU. PyTorch puts the loaded state on the same device as the parameters (the CPU then), so the first step after a restart failed with "cuda:0 and cpu". Fix: `prepare_model` → create the optimizer → restore adapter, optimizer and position. That is also simpler.
+- **Portrait videos** went out of memory (see below).
 
 ## Decisions and fallbacks
 
