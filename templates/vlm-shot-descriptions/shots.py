@@ -128,7 +128,7 @@ def rouge_l(a: str, b: str) -> float:
     for i, x in enumerate(a):
         for j, y in enumerate(b):
             lcs[i + 1][j + 1] = lcs[i][j] + 1 if x == y else max(lcs[i][j + 1], lcs[i + 1][j])
-    return 2 * lcs[-1][-1] / (len(a) + len(b)) if a and b else 0.0
+    return 2 * lcs[-1][-1] / (len(a) + len(b)) if a or b else 1.0  # two empty answers match
 
 
 def score(prediction: str, target: str) -> dict:
