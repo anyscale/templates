@@ -2,13 +2,7 @@
 
 set -euxo pipefail
 
-# Smoke run: N=20 rows through the full 3-stage distillation flow.
-# The orchestrator README.ipynb at the template root runs end-to-end.
-export N_ROWS=20
-export TEACHER_N_ROWS=20
-export NUM_EPOCHS=1
-export TRAIN_FRAC=0.5
-
+# The README is an overview with no code cells; the 00-03 notebooks run on a GPU workspace.
 cd /home/ray/default/templates/vlm-shot-descriptions
 
 python /home/ray/default/tests/vlm-shot-descriptions/nb2py.py \
