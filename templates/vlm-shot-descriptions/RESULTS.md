@@ -35,7 +35,19 @@ What this shows:
 1. `shots.SAMPLING` adds `repetition_penalty=1.05` (Qwen3-VL's default is 1.0), against the loops. Batch and serve share this dict, so the served answer still matches the batch answer.
 2. The score table reports ROUGE-L per field and list items, with a `label` reference row, instead of a single ROUGE-L over the whole JSON. The single number hid the real story (style moved, content did not).
 
-For the customer: fine-tuning makes Qwen write in *your* schema and house style. To also learn content the labels got from audio, give the model the same inputs (for example the transcript), or keep only the visual facts in the labels.
+**Run 2** results (executed and committed as `52972b71`; the table now scores two empty fields as a match, so absolute numbers differ a little from run 1):
+
+| | json_valid | title | activities | props | mood | editing | list items |
+|---|---|---|---|---|---|---|---|
+| base | 1.00 | 0.10 | 0.25 | 0.19 | 0.01 | 0.09 | 8.9 |
+| fine-tuned | **1.00** | 0.14 | 0.21 | **0.27** | 0.08 | **0.14** | 3.4 |
+| label | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 5.0 |
+
+The repetition loops were gone (100% valid JSON), and props and editing moved toward the labels. But **31 of 50 fine-tuned titles were placeholders** ("Scene 1", "Scene 8"). A dev check (`_dev_checks/dev_sampling.py`) ran the same adapter with `repetition_penalty` 1.0 and 1.05: 66% placeholder titles both times. So the penalty is not the cause, and it stays at 1.05. The cause is the labels: 51 of 726 training labels have a placeholder title, 118 have empty props, 68 empty activities and 78 empty editing. LoRA copied those patterns, and different runs lock onto different ones.
+
+**Run 3** (started 01:46 ET): `02` trains on clean labels only. A one-line Ray Data `filter` drops scenes with a placeholder title or any empty list, which keeps 471 of 726. The eval set is unchanged.
+
+For the customer: fine-tuning makes Qwen write in *your* schema and house style. Label quality limits it: the model copies the labels' quirks too (placeholder titles, empty lists), so clean the labels first. To also learn content the labels got from audio, give the model the same inputs (for example the transcript), or keep only the visual facts in the labels.
 
 ## 03 · Serve results
 
