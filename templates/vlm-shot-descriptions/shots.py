@@ -6,6 +6,7 @@ import json
 import os
 import tempfile
 
+import av
 import cv2
 import numpy as np
 
@@ -26,21 +27,39 @@ PROMPT = (
 FIELDS = ["title", "activities", "props", "mood", "editing"]
 
 
-def make_clip(video_path: str, start_s: float, end_s: float) -> bytes:
-    """Sample 16 evenly spaced frames from [start_s, end_s] and return them as a 2 fps mp4."""
+def frames_at(video_path: str, times) -> list:
+    """RGB frames at the given times (seconds), resized to WIDTH."""
     cap = cv2.VideoCapture(video_path)
     frames = []
-    for t in np.linspace(start_s, end_s, N_FRAMES, endpoint=False):
+    for t in times:
         cap.set(cv2.CAP_PROP_POS_MSEC, t * 1000)
-        _, frame = cap.read()
-        frames.append(cv2.resize(frame, (WIDTH, WIDTH * frame.shape[0] // frame.shape[1])))
-    h, w = frames[0].shape[:2]
+        frame = cap.read()[1]
+        h, w = frame.shape[:2]
+        frame = cv2.resize(frame, (WIDTH, WIDTH * h // w // 2 * 2))  # H.264 needs an even height
+        frames.append(cv2.cvtColor(frame, cv2.COLOR_BGR2RGB))
+    return frames
+
+
+def h264(frames: list, fps: int) -> bytes:
+    """RGB frames -> H.264 mp4 bytes. Plays in the browser; vLLM and OpenCV decode it too."""
     with tempfile.NamedTemporaryFile(suffix=".mp4") as f:
-        out = cv2.VideoWriter(f.name, cv2.VideoWriter_fourcc(*"mp4v"), FPS, (w, h))
-        for frame in frames:
-            out.write(frame)
-        out.release()
+        with av.open(f.name, "w") as out:
+            stream = out.add_stream("libx264", rate=fps)
+            stream.height, stream.width = frames[0].shape[:2]
+            for frame in frames:
+                out.mux(stream.encode(av.VideoFrame.from_ndarray(frame, format="rgb24")))
+            out.mux(stream.encode())
         return open(f.name, "rb").read()
+
+
+def make_clip(video_path: str, start_s: float, end_s: float) -> bytes:
+    """The model input: 16 evenly spaced frames from [start_s, end_s], as a 2 fps H.264 clip."""
+    return h264(frames_at(video_path, np.linspace(start_s, end_s, N_FRAMES, endpoint=False)), FPS)
+
+
+def preview(video_path: str, start_s: float, end_s: float) -> bytes:
+    """The real scene for people to watch: up to 12 s at 12 fps."""
+    return h264(frames_at(video_path, np.arange(start_s, min(end_s, start_s + 12), 1 / 12)), 12)
 
 
 def read_clip(clip: bytes) -> np.ndarray:
@@ -53,6 +72,15 @@ def read_clip(clip: bytes) -> np.ndarray:
         while (frame := cap.read()[1]) is not None:
             frames.append(cv2.cvtColor(frame, cv2.COLOR_BGR2RGB))
     return np.stack(frames)
+
+
+def contact_sheet(clip: bytes):
+    """The 16 frames as one 4x4 image, for display."""
+    from PIL import Image
+
+    frames = read_clip(clip)
+    rows = [np.concatenate(frames[i : i + 4], axis=1) for i in range(0, N_FRAMES, 4)]
+    return Image.fromarray(np.concatenate(rows)).reduce(2)
 
 
 def messages(clip: bytes) -> list:
