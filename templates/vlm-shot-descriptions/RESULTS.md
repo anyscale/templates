@@ -79,7 +79,11 @@ For the customer: fine-tuning makes Qwen write in *your* schema and house style.
 
 ## 01 · Shot detection + batch results
 
-(filled in when the notebook finishes)
+Executed and committed as `0fa96c10` (02:05 → 02:08 ET, no errors).
+- **PySceneDetect** ran in its own `runtime_env` (`scenedetect[opencv-headless]==0.6.4`, `click<8.3`; the cluster has click 8.5) and found **36 shots** in 2 raw FineVideo videos from shard 6. One is a hair-styling tutorial with long takes (one shot is 208 s). The other is a fast-cut video with a new shot every 1 to 2 s.
+- **Ray Data LLM** (base Qwen3-VL-8B, 2 vLLM engines, `shots.SAMPLING`) described every shot and wrote them to `/mnt/cluster_storage/vlm-shot-descriptions/shot_descriptions` (parquet).
+- The notebook shows 3 shots as playable video, each with its description. Example: `{"title": "Hair Styling Tutorial", "props": ["mannequin head", "orange comb", "blue hair clip", "hairbrush"], "editing": ["close-up shots", "side-angle views", ...]}`.
+- Fallback not needed: PySceneDetect worked once the version was pinned (see Dev checks).
 
 ## Model choice: Qwen/Qwen3-VL-8B-Instruct (fallback from Qwen3.5-9B)
 
