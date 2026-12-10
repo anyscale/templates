@@ -18,8 +18,8 @@ import shots
 MODEL, ADAPTER = "Qwen/Qwen3.5-9B", "qwen35-lora"
 ENGINE = {"max_model_len": 8192, "limit_mm_per_prompt": {"video": 1, "image": 0}, "enable_lora": True, "max_lora_rank": 16}
 ray.init(runtime_env={"working_dir": "."})
-checkpoint = sorted(glob.glob(f"{shots.STORAGE}/runs/qwen35-lora-*/checkpoint_*"))[-1]
-pyarrow.fs.copy_files(checkpoint, f"{shots.ADAPTERS}/{ADAPTER}")
+checkpoint = sorted(glob.glob(f"{shots.STORAGE}/runs/qwen35-lora-*/checkpoint_20*"))[-1]  # not checkpoint_manager_snapshot.json
+pyarrow.fs.copy_files(checkpoint, f"{shots.ADAPTERS}/{ADAPTER}", source_filesystem=pyarrow.fs.LocalFileSystem())
 rows = ray.data.read_parquet(f"{shots.STORAGE}/scenes/split=test").sort("id").limit(3).materialize()
 
 start = time.time()
