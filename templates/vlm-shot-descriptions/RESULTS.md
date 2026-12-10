@@ -99,6 +99,8 @@ For the customer: fine-tuning makes Qwen write in *your* schema and house style.
 
 Server side (Ray metrics, `model_name="shots"`, change across the load test): **100 requests, mean TTFT 0.29 s, mean TPOT 37.1 ms, 103,248 prompt tokens (1,032 per request, the same as in training), 9,168 generated tokens**, exactly the client-side total (5,107 + 4,061).
 
+**`VLLM_BATCH_INVARIANT=1` (30-min timebox, 02:15 → 02:25 ET): did not make served equal batch.** A dev check (`_dev_checks/dev_batch_invariant.py`) set the env var in both engines' `runtime_env` (Ray Data LLM processor and Serve `LLMConfig`). The logs show vLLM's batch-invariant kernels were active. It then compared 8 held-out shots × {base, LoRA}: served answers identical to the batch answers **5/16 one at a time, 6/16 with 16 concurrent** (base 1–2/8, LoRA 4/8). Batch-invariant mode makes one engine's output independent of what else is in its batch. It does not make two differently configured engines agree: the batch engine runs inside Ray Data, Serve runs vLLM through Ray worker processes with its own scheduling settings, and LoRA plus the vision encoder add further kernel paths. Dropped. The notebooks keep the honest side-by-side with per-field similarity.
+
 ## 01 · Shot detection + batch results
 
 Executed and committed as `0fa96c10` (02:05 → 02:08 ET, no errors).
