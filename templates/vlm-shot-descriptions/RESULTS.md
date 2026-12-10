@@ -1,60 +1,71 @@
 # RESULTS: vlm-shot-descriptions overnight run (2026-12-10)
 
-Status: **DONE.** The demo model is **Qwen3.5-9B**. Notebooks 00 to 03 are executed with saved outputs and committed. At 03:20 ET the demo switched from Qwen3-VL-8B to Qwen3.5-9B, after the 9B passed the training, Ray Data LLM and Ray Serve LLM checks; 02, 03 and 01 were executed again by 03:52 ET. The previous 8B demo is kept at git tag **`demo-qwen3vl-8b`** (and its artifacts on cluster storage, see below). Serve is shut down and the GPUs are idle.
+Status: **DONE.** The demo model is **Qwen3-VL-8B-Instruct**. Notebooks 00 to 03 are executed with saved outputs and committed. Serve is shut down and the GPUs are idle.
 
-## What ran
+Timeline: the 8B demo was complete at 02:15 ET. At 03:20 the demo switched to Qwen3.5-9B, after it passed the training, Ray Data LLM and Ray Serve LLM checks. It was **switched back to the 8B at about 04:05**, because the final 9B run was not better (see "Qwen3.5-9B also runs" below). Both versions are tagged: **`demo-qwen3vl-8b`** (the current notebooks) and **`demo-qwen35-9b`**.
+
+## What ran (the demo, Qwen3-VL-8B)
 
 | Step | Notebook | Status | Notes |
 |---|---|---|---|
-| Data prep | `00_prepare_data.ipynb` | done, outputs saved | 7 FineVideo shards; 198 videos → 947 scenes (726 train / 107 val / 114 test), split by video. Model-independent. |
-| Fine-tune | `02_finetune.ipynb` | done, outputs saved (Qwen3.5-9B) | LoRA on 2 L40S with `flash-linear-attention`, 471 clean labels, 2 epochs (470 steps per worker); base vs fine-tuned on 50 held-out scenes |
-| Serve | `03_serve.ipynb` | done, outputs saved (Qwen3.5-9B) | base + LoRA from one endpoint (2 replicas); served vs batch; load test; server metrics |
-| Shot detection + batch | `01_batch_baseline.ipynb` | done, outputs saved (Qwen3.5-9B) | PySceneDetect: 36 shots in 2 raw videos; base model describes all of them in batch |
+| Data prep | `00_prepare_data.ipynb` | done, outputs saved | 7 FineVideo shards; 198 videos → 947 scenes (726 train / 107 val / 114 test), split by video |
+| Fine-tune | `02_finetune.ipynb` | done, outputs saved (run 3) | LoRA on 2 L40S, 471 clean labels, 2 epochs in about 4 min; base vs fine-tuned on 50 held-out scenes |
+| Serve | `03_serve.ipynb` | done, outputs saved (run 3) | base + LoRA from one endpoint; served vs batch; load test; server metrics |
+| Shot detection + batch | `01_batch_baseline.ipynb` | done, outputs saved | PySceneDetect: 36 shots in 2 raw videos; base model describes all of them in batch |
+
+Headline numbers (details in the sections below):
+- **02:** fine-tuned vs base on 50 held-out scenes, ROUGE-L title 0.10 → 0.24, mood 0.01 → 0.09, list items 8.7 → 4.3 (labels 5.0), 100% valid JSON.
+- **03:** the served fine-tuned answer matches the batch answer word for word on 4 of 5 fields (title, activities, props, mood; editing 0.56). Load test: LoRA TTFT p50 0.27 s, TPOT 34.7 ms. Server side: 100 requests, mean TTFT 0.29 s, mean TPOT 37.1 ms.
+- **01:** 36 shots found and described in batch.
 
 ## How to run the demo (in the demo workspace)
 
 - The executed notebooks are in the workspace at `~/default_cld_g54aiirwj1s8t9ktgzikqur41k/templates/templates/vlm-shot-descriptions/` and on the branch `vlm-shot-descriptions`. Their outputs are saved, so you can present them without running anything. Local, origin and the workspace clone are on the same commit.
-- Data, the 9B adapter and results are on cluster storage (`/mnt/cluster_storage/vlm-shot-descriptions/`), and the adapter is also at `$ANYSCALE_ARTIFACT_STORAGE/vlm-shot-descriptions/adapters/shots-lora`.
-- Live re-run times measured tonight with Qwen3.5-9B on 2× L40S: **03 ≈ 11 min** (2 replicas take about 5 min to start, the load test about 1 min, the metrics waits 2 × 20 s), **01 ≈ 4 min**, **02 ≈ 12 min** (about 7 min of training), **00 ≈ 4 min**. If you run something live, the safest piece is 03; start it well before you need it.
+- Cluster storage (`/mnt/cluster_storage/vlm-shot-descriptions/`) holds the 8B artifacts under the live names: `eval/`, `shot_descriptions/` and `runs/shots-lora`. The 8B adapter is at `$ANYSCALE_ARTIFACT_STORAGE/vlm-shot-descriptions/adapters/shots-lora`. A live re-run of 03 or 01 therefore uses the 8B.
+- Live re-run times measured tonight on 2× L40S: **03 ≈ 4 min** (2 replicas start in about 2 min, the load test takes about 1 min, the metrics waits 2 × 20 s), **01 ≈ 3 min**, **02 ≈ 9 min** (about 4 min of training), **00 ≈ 4 min**. The safest live piece is 03.
 - Before re-running 02 live: move `runs/shots-lora` and `eval` aside. A reused `RunConfig` name auto-resumes the finished run instead of training, and `write_parquet` appends to `eval`. Before re-running 00: move `scenes/` and `videos/` aside.
-- **To go back to the 8B demo:** `git checkout demo-qwen3vl-8b -- templates/vlm-shot-descriptions/{00_prepare_data,01_batch_baseline,02_finetune,03_serve}.ipynb templates/vlm-shot-descriptions/shots.py templates/vlm-shot-descriptions/requirements.txt`. To re-run the 8B notebooks, also restore their artifacts on cluster storage: `qwen3vl8b_demo/eval` → `eval`, `qwen3vl8b_demo/shot_descriptions` → `shot_descriptions`, `runs/shots-lora_qwen3vl8b` → `runs/shots-lora`, and in cloud storage `adapters/shots-lora-qwen3vl8b/` → `adapters/shots-lora/`. Move the 9B ones aside first. The 9B notebooks are also saved in `qwen35_demo/`.
+- The workspace has `flash-linear-attention` installed (from the 9B work). The 8B doesn't use it, and it is not in `requirements.txt`.
 
-## Demo results: Qwen3.5-9B
+## Qwen3.5-9B also runs (tag `demo-qwen35-9b`)
 
-**02 · Fine-tune** (03:20 → 03:32 ET, no errors). The same notebook as the 8B run 3 (clean-label filter, 2 epochs, 470 steps per worker), with `MODEL_ID = "Qwen/Qwen3.5-9B"`. Peak GPU memory was about 43 GB per rank (in the dev run).
+From 03:20 to 03:52 ET the same notebooks ran end to end with `MODEL_ID = "Qwen/Qwen3.5-9B"`, plus `flash-linear-attention` so LoRA training fits on a 48 GB GPU (about 43 GB per rank). Final 9B numbers:
 
-| Qwen3.5-9B | json_valid | title | activities | props | mood | editing | list items |
+| 02 · Qwen3.5-9B, 50 held-out | json_valid | title | activities | props | mood | editing | list items |
 |---|---|---|---|---|---|---|---|
 | base | 1.00 | 0.07 | 0.08 | 0.18 | 0.00 | 0.07 | 7.3 |
-| fine-tuned | 1.00 | **0.18** | 0.09 | 0.10 | **0.10** | 0.07 | **4.1** |
-| label | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 5.0 |
+| fine-tuned | 1.00 | 0.18 | 0.09 | 0.10 | 0.10 | 0.07 | 4.1 |
+| (8B fine-tuned, the demo) | 1.00 | 0.24 | 0.11 | 0.11 | 0.09 | 0.08 | 4.3 |
 
-- The same pattern as the 8B: titles, mood wording and answer length (7.3 → 4.1 list items; labels 5.0) move to the labels, while the content fields do not.
-- An earlier dev training run of the same 9B setup scored higher on props and editing (0.17 and 0.12, in "Optional: Qwen3.5-9B revisited" below). The difference is run-to-run variance from a few hundred examples. The notebook shows this run as it came out.
-- Showcase shots (label style, grounded in the frames): Sydney → `"editing": ["Smooth transition from the animated globe to footage of Sydney, Australia."]`, which matches the label's opening globe animation. Wildlife → koala eating eucalyptus, kangaroos, emu, quokka, the snake warning sign. Tasmania → one guess at narration ("Woman introduces Cape Grim as the cleanest air in Australia…"), which is the audio-label effect described below.
-- The 9B base model wraps its JSON in ```` ```json ```` fences. `shots.parse` strips them before scoring.
+| 03 · Qwen3.5-9B served vs batch | title | activities | props | mood | editing |
+|---|---|---|---|---|---|
+| base | 1.00 | 1.00 | 0.78 | 1.00 | 1.00 |
+| fine-tuned (LoRA) | 0.57 | 0.64 | 0.73 | 0.00 | 0.64 |
 
-**03 · Serve** (03:37 → 03:48 ET, no errors; the first attempt at 03:32 failed in the served-vs-batch cell because `shots.score` did not strip fences from the batch answer. Fixed in `shots.py`, the notebook code unchanged). `serve.run`, one `LLMConfig` with `lora_config`, 2 replicas. Qwen3.5 + LoRA loaded and served on the first try.
+Load test (9B): base TTFT p50 0.27 s / TPOT 30.8 ms / 199 tok/s; LoRA 0.32 s / 36.3 ms / 175 tok/s. Server side: 100 requests, mean TTFT 0.39 s, mean TPOT 37.3 ms.
 
-| served vs batch (same held-out shot) | identical | title | activities | props | mood | editing |
-|---|---|---|---|---|---|---|
-| base | no | 1.00 | 1.00 | 0.78 | 1.00 | 1.00 |
-| fine-tuned (LoRA) | no | 0.57 | 0.64 | 0.73 | 0.00 | 0.64 |
+**Why it is not the default:**
+- **Not better.** Fine-tuned quality is a tie or slightly worse than the 8B (title 0.18 vs 0.24; props 0.10 vs 0.11; editing 0.07 vs 0.08). An earlier dev training run of the same 9B setup scored higher (props 0.17, editing 0.12), so the difference is within run-to-run variance. Either way, the 9B gives no clear gain.
+- **"Responds the same way" is weaker.** The served LoRA answer drifts further from the batch answer (title 0.57, mood 0.0) than with the 8B, which matches word for word on 4 of 5 fields.
+- **Slower live.** 03 takes about 11 min with the 9B (2 replicas start in about 5 min) against about 4 min with the 8B. LoRA TTFT p50 is 0.32 s vs 0.27 s.
+- The 9B's strong points: it reads on-screen text well (title cards, text overlays), and its base model writes JSON wrapped in ```` ```json ```` fences (the shared `shots.parse` strips them).
 
-The base answer differs only in the order of the props. The LoRA answer drifts more than with the 8B, for the same reason (batch and online run different batch sizes, so bf16 kernels round differently).
+**To switch the demo to the 9B** (about 1 min, no GPU):
 
-| load test (client, 50 clips × 2 model IDs, 16 concurrent) | requests | TTFT p50 / p90 | TPOT p50 | output tokens/s |
-|---|---|---|---|---|
-| base | 50 | 0.27 s / 0.61 s | 30.8 ms | 199 |
-| fine-tuned (LoRA) | 50 | 0.32 s / 0.87 s | 36.3 ms | 175 |
+```bash
+git checkout demo-qwen35-9b -- templates/vlm-shot-descriptions/{00_prepare_data,01_batch_baseline,02_finetune,03_serve}.ipynb \
+    templates/vlm-shot-descriptions/shots.py templates/vlm-shot-descriptions/requirements.txt
+# cluster storage (move the 8B aside first, never delete):
+S=/mnt/cluster_storage/vlm-shot-descriptions
+mv $S/eval $S/eval_qwen3vl8b && mv $S/eval_qwen35 $S/eval
+mv $S/shot_descriptions $S/shot_descriptions_qwen3vl8b && mv $S/shot_descriptions_qwen35 $S/shot_descriptions
+mv $S/runs/shots-lora $S/runs/shots-lora_qwen3vl8b && mv $S/runs/shots-lora_qwen35 $S/runs/shots-lora
+A=$ANYSCALE_ARTIFACT_STORAGE/vlm-shot-descriptions/adapters
+aws s3 cp --recursive $A/shots-lora-qwen35/ $A/shots-lora/   # the 8B adapter stays in $A/shots-lora-qwen3vl8b/
+```
 
-Server side (Ray metrics, `model_name="shots"`, change across the load test): **100 requests, mean TTFT 0.39 s, mean TPOT 37.3 ms, 103,648 prompt tokens (1,036 per request), 9,746 generated tokens**, exactly the client-side total (5,187 + 4,559).
+# Details and history (the Qwen3-VL-8B demo runs)
 
-**01 · Shot detection + batch** (03:48 → 03:52 ET, no errors): the same 36 PySceneDetect shots as before (detection does not depend on the model). The base Qwen3.5-9B describes every shot in batch and writes them to parquet.
-
-# Previous demo version: Qwen3-VL-8B-Instruct (tag `demo-qwen3vl-8b`)
-
-Everything below was the demo until 03:20 ET. It explains how the notebooks got to their current form: three 02 runs, the clean-label filter, the scoring changes and the 03 metrics fix.
+How the notebooks got to their final form: three 02 runs, the clean-label filter, the scoring changes and the 03 metrics fix. The demo notebooks are 02 run 3 and 03 run 3 below.
 
 ## 02 · Fine-tune results
 
@@ -145,7 +156,7 @@ Executed and committed as `0fa96c10` (02:05 → 02:08 ET, no errors).
 - The notebook shows 3 shots as playable video, each with its description. Example: `{"title": "Hair Styling Tutorial", "props": ["mannequin head", "orange comb", "blue hair clip", "hairbrush"], "editing": ["close-up shots", "side-angle views", ...]}`.
 - Fallback not needed: PySceneDetect worked once the version was pinned (see Dev checks).
 
-## Model choice history: Qwen3.5-9B → Qwen3-VL-8B (fallback, 00:15) → Qwen3.5-9B (demo, 03:20)
+## Model choice history: Qwen3.5-9B → Qwen3-VL-8B (fallback, 00:15) → Qwen3.5-9B (03:20) → Qwen3-VL-8B (demo, 04:05)
 
 The plan: try Qwen3.5-9B first, and fall back to Qwen3-VL-8B-Instruct if any gate fails within 30 min. Both models were tested in parallel, one L40S each (dev smoke test, about 10 min).
 
@@ -162,7 +173,7 @@ The plan: try Qwen3.5-9B first, and fall back to Qwen3-VL-8B-Instruct if any gat
 
 Notes:
 - Qwen3.5 has a thinking mode that is on by default. Every path still turns it off (Qwen3-VL ignores the flag), so swapping back needs no other change: `enable_thinking=False` (training chat template, `chat_template_stage` in Ray Data LLM, `chat_template_kwargs` in Serve requests).
-- Without `flash-linear-attention`, transformers runs the Qwen3.5 linear-attention layers with reference PyTorch kernels, which are correct but slower and use more memory. The 8B demo doesn't need it. It was installed for the 9B revisit and is now in `requirements.txt`, because the demo runs the 9B.
+- Without `flash-linear-attention`, transformers runs the Qwen3.5 linear-attention layers with reference PyTorch kernels, which are correct but slower and use more memory. The 8B demo doesn't need it. It was installed for the 9B work; it is in `requirements.txt` only at tag `demo-qwen35-9b`.
 - One example is 16 frames at 448×252 → about 1,030 prompt tokens (about 1,000 of them video) plus 100 to 300 answer tokens.
 
 ## Qwen3.5-9B revisited after the core (led to the switch)
@@ -178,7 +189,7 @@ Dev script `_dev_checks/dev_qwen35.py`, 02:26 → 02:36 ET. It runs notebook 02'
 | (8B fine-tuned, for reference) | 1.00 | 0.24 | 0.11 | 0.11 | 0.09 | 0.08 | 4.3 |
 
 - The fine-tuned 9B reads on-screen text and matches the labels on the showcase shots: `"editing": ["Title card “THE GEOGRAPHY BIBLE” appears over a cartoon globe.", ...]`, `"Text overlay: '2. Tasmania's air'"`, `"Text overlay '1. Wildlife'"`, `"props": ["Koala", "Kangaroos", "Emu", "Quokka", "Sign warning of snakes"]`. Its base answers come wrapped in ```` ```json ```` fences, which the scorer strips.
-- **Gate checks for switching the demo (02:58 → 03:19 ET):** Ray Data LLM with Qwen3.5 + LoRA passed (`_dev_checks/dev_qwen35_ray.py`, 110 s, base and LoRA answers). Ray Serve LLM with 2 Qwen3.5 replicas + LoRA passed (`_dev_checks/dev_qwen35_serve.py`, up in 291 s, base and LoRA answers). The engine did not repeat its earlier 30-min stall after "Using default LoRA kernel configs". Two attempts failed first, both on dev-script bugs and not on the model: the checkpoint glob matched `checkpoint_manager_snapshot.json`, so no adapter was uploaded; and the Ray Data processor added `task_type` to an `engine_kwargs` dict that was then reused for Serve. **Result: the demo switched to Qwen3.5-9B** (see the top of this file).
+- **Gate checks for switching the demo (02:58 → 03:19 ET):** Ray Data LLM with Qwen3.5 + LoRA passed (`_dev_checks/dev_qwen35_ray.py`, 110 s, base and LoRA answers). Ray Serve LLM with 2 Qwen3.5 replicas + LoRA passed (`_dev_checks/dev_qwen35_serve.py`, up in 291 s, base and LoRA answers). The engine did not repeat its earlier 30-min stall after "Using default LoRA kernel configs". Two attempts failed first, both on dev-script bugs and not on the model: the checkpoint glob matched `checkpoint_manager_snapshot.json`, so no adapter was uploaded; and the Ray Data processor added `task_type` to an `engine_kwargs` dict that was then reused for Serve. **Result: the demo switched to Qwen3.5-9B at 03:20, then back to the 8B at about 04:05** (see "Qwen3.5-9B also runs" at the top).
 
 ## Dev checks run before the real notebooks
 
@@ -204,5 +215,5 @@ Dev script `_dev_checks/dev_qwen35.py`, 02:26 → 02:36 ET. It runs notebook 02'
 - **FineVideo timestamps:** about 22% of scenes end at or after the last decoded frame. `shots.frames_at` clamps sample times to 1 s before the end (one line).
 - **No `accelerator_type`:** the cluster has one GPU type, so the notebooks ask for plain GPUs. The same notebooks run on the GCP config (A100 40 GB).
 - **HF token:** FineVideo is gated. The token was put on the head node as `~/.cache/huggingface/token`, not as a workspace env var. Only the head downloads the dataset, and the Qwen weights are public.
-- **Parent template files** (`notebooks/`, `scripts/`, `src/`, `job_config.yaml`, `requirements_ft.txt`, the old `requirements.txt`) were moved, not deleted, to `_parent_catalog/`. The dev-check scripts behind the table above are in `_dev_checks/`. `requirements.txt` is `peft==0.22.0` and `flash-linear-attention==0.6.1`, the only packages the template adds to the `ray-llm` image.
+- **Parent template files** (`notebooks/`, `scripts/`, `src/`, `job_config.yaml`, `requirements_ft.txt`, the old `requirements.txt`) were moved, not deleted, to `_parent_catalog/`. The dev-check scripts behind the table above are in `_dev_checks/`. `requirements.txt` is `peft==0.22.0`, the only package the 8B template adds to the `ray-llm` image (the 9B tag adds `flash-linear-attention==0.6.1`).
 - **Executed notebooks keep their outputs.** The repo's pre-commit hook `clear-notebook-outputs` strips outputs, so don't run `pre-commit run --all-files` on this branch before the demo. Clear the outputs only when the template goes to `main`.
