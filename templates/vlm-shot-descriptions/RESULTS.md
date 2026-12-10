@@ -61,7 +61,21 @@ For the customer: fine-tuning makes Qwen write in *your* schema and house style.
 
 ## 03 · Serve results
 
-(filled in when the notebook finishes)
+`serve.run` in the workspace (no Anyscale service). It runs one `LLMConfig` with `lora_config` and 2 replicas, one per L40S. `model="shots"` is the base model and `model="shots:shots-lora"` the adapter from 02, loaded from `$ANYSCALE_ARTIFACT_STORAGE` by name. **LoRA loading in Serve worked on the first try, so the "merge and serve two models" fallback was not needed.**
+
+**Run 1** (01:56 → 02:00 ET), no errors:
+- **Served vs batch: same start, then drift.** The served fine-tuned answer equals the batch answer from notebook 02 until the last `editing` item. The base answer drifts after its first lines. Greedy decoding is deterministic per engine, but batch (Ray Data LLM, batches of 8) and online (Serve, about 16 concurrent requests) run different batch sizes, and bf16 GPU kernels add numbers in a different order for different batch sizes. vLLM 0.29 has `VLLM_BATCH_INVARIANT=1` for bit-identical output at some throughput cost; it was not used tonight. The notebook prints both answers, `identical: True/False`, and a per-field ROUGE-L between them.
+- **Load test** (50 held-out clips × 2 model IDs, 16 concurrent, streaming):
+
+| model | requests | TTFT p50 / p90 | TPOT p50 | output tokens/s |
+|---|---|---|---|---|
+| base | 50 | 0.27 s / 0.83 s | 30.7 ms | 235 |
+| fine-tuned (LoRA) | 50 | 0.27 s / 0.98 s | 35.0 ms | 183 |
+
+  The fine-tuned answers are shorter (3,982 vs 5,114 output tokens), and LoRA adds about 4 ms per output token.
+- **Server-side metrics** (Ray's metrics endpoint, `model_name="shots"`): run 1 scraped right after the load test and undercounted (74 requests). Ray exports metrics about every 10 s, so run 2 waits 20 s before scraping.
+
+**Run 2** (started 02:01 ET): adds the similarity line and the 20 s wait.
 
 ## 01 · Shot detection + batch results
 
