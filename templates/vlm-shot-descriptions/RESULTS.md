@@ -12,7 +12,7 @@ Status: **CORE DONE at 02:15 ET.** Notebooks 00 to 03 are executed with saved ou
 | Serve | `03_serve.ipynb` | done, outputs saved (run 3) | base + LoRA from one endpoint; served vs batch; load test; server metrics |
 | Shot detection + batch | `01_batch_baseline.ipynb` | done, outputs saved | PySceneDetect: 36 shots in 2 raw videos; base model describes all of them in batch |
 
-## How to run the demo (workspace `wbd-vlm`)
+## How to run the demo (in the demo workspace)
 
 - The executed notebooks are in the workspace at `~/default_cld_g54aiirwj1s8t9ktgzikqur41k/templates/templates/vlm-shot-descriptions/` and on the branch `vlm-shot-descriptions`. Their outputs are saved, so you can present them without running anything.
 - Data, adapter and results are on cluster storage (`/mnt/cluster_storage/vlm-shot-descriptions/`), and the adapter is also at `$ANYSCALE_ARTIFACT_STORAGE/vlm-shot-descriptions/adapters/shots-lora`.
