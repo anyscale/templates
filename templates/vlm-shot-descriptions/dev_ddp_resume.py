@@ -11,7 +11,7 @@ code = [c.source for c in nb.cells if c.cell_type == "code"]
 imports, to_inputs, train_loop, trainer = code[0], code[3], code[4], code[5]
 assert "class ToInputs" in to_inputs and "def train_func" in train_loop and "TorchTrainer(" in trainer
 
-to_inputs = to_inputs.replace('split=train")', 'split=train").limit(int(sys.argv[1]))')
+to_inputs = to_inputs.replace('split=train")', f'split=train").limit({int(sys.argv[1])})')
 train_loop = train_loop.replace(
     "            step += 1\n",
     "            step += 1\n"
