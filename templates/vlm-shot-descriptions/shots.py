@@ -30,8 +30,9 @@ FIELDS = ["title", "activities", "props", "mood", "editing"]
 def frames_at(video_path: str, times) -> list:
     """RGB frames at the given times (seconds), resized to WIDTH."""
     cap = cv2.VideoCapture(video_path)
+    last = cap.get(cv2.CAP_PROP_FRAME_COUNT) / cap.get(cv2.CAP_PROP_FPS) - 1  # some annotations run past the last frame
     frames = []
-    for t in times:
+    for t in np.minimum(times, last):
         cap.set(cv2.CAP_PROP_POS_MSEC, t * 1000)
         frame = cap.read()[1]
         h, w = frame.shape[:2]
