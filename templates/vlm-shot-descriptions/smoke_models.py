@@ -36,6 +36,7 @@ def train_step(model_id, clip, target):
     n_prompt = enc_prompt["input_ids"].shape[1]
     labels = enc["input_ids"].clone()
     labels[:, :n_prompt] = -100
+    prefix_ok = bool(torch.equal(enc["input_ids"][0, :n_prompt], enc_prompt["input_ids"][0]))
 
     model = peft.get_peft_model(model, peft.LoraConfig(r=16, lora_alpha=32, target_modules=LORA_TARGETS))
     model.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
@@ -51,8 +52,8 @@ def train_step(model_id, clip, target):
         "tokens_full": enc["input_ids"].shape[1],
         "tokens_prompt": n_prompt,
         "tokens_answer": int((labels != -100).sum()),
-        "prefix_ok": bool(torch.equal(enc["input_ids"][0, :n_prompt], enc_prompt["input_ids"][0])),
-        "answer_decoded_tail": proc.tokenizer.decode(enc["input_ids"][0, n_prompt:])[-80:],
+        "prefix_ok": prefix_ok,
+        "answer_decoded_tail": proc.tokenizer.decode(enc["input_ids"][0, n_prompt:].cpu())[-80:],
         "loss": round(loss.item(), 4),
         "lora_module_roots": lora_modules,
         "trainable_params": sum(p.numel() for p in model.parameters() if p.requires_grad),
