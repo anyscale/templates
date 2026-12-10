@@ -1,16 +1,24 @@
 # RESULTS: vlm-shot-descriptions overnight run (2026-12-10)
 
-Status: IN PROGRESS. This file is updated as each step finishes.
+Status: **CORE DONE at 02:15 ET.** Notebooks 00 to 03 are executed with saved outputs and committed. Serve is shut down and the GPUs are idle.
 
 ## What ran
 
 | Step | Notebook | Status | Notes |
 |---|---|---|---|
-| Data prep | `00_prepare_data.ipynb` | done, outputs saved (2nd run) | 7 FineVideo shards; 198 videos → 947 scenes (726 train / 107 val / 114 test), split by video. Run again after the portrait-frame fix. |
-| Model go/no-go | (dev smoke test) | done | Both passed the 3 gates. Qwen3.5-9B was chosen first, then dropped: out of memory in 2-GPU DDP training. **Qwen3-VL-8B-Instruct is the model.** |
-| Fine-tune | `02_finetune.ipynb` | running | |
-| Serve | `03_serve.ipynb` | pending | |
-| Shot detection + batch | `01_batch_baseline.ipynb` | pending | |
+| Data prep | `00_prepare_data.ipynb` | done, outputs saved | 7 FineVideo shards; 198 videos → 947 scenes (726 train / 107 val / 114 test), split by video |
+| Model go/no-go | (dev smoke test) | done | Both passed the 3 gates. Qwen3.5-9B was dropped: out of memory in 2-GPU DDP training. **Qwen3-VL-8B-Instruct is the model.** |
+| Fine-tune | `02_finetune.ipynb` | done, outputs saved (run 3, locked) | LoRA on 2 L40S, 471 clean labels, 2 epochs in about 4 min; base vs fine-tuned on 50 held-out scenes |
+| Serve | `03_serve.ipynb` | done, outputs saved (run 3) | base + LoRA from one endpoint; served vs batch; load test; server metrics |
+| Shot detection + batch | `01_batch_baseline.ipynb` | done, outputs saved | PySceneDetect: 36 shots in 2 raw videos; base model describes all of them in batch |
+
+## How to run the demo (workspace `wbd-vlm`)
+
+- The executed notebooks are in the workspace at `~/default_cld_g54aiirwj1s8t9ktgzikqur41k/templates/templates/vlm-shot-descriptions/` and on the branch `vlm-shot-descriptions`. Their outputs are saved, so you can present them without running anything.
+- Data, adapter and results are on cluster storage (`/mnt/cluster_storage/vlm-shot-descriptions/`), and the adapter is also at `$ANYSCALE_ARTIFACT_STORAGE/vlm-shot-descriptions/adapters/shots-lora`.
+- Live re-run times measured tonight (2× L40S): **03 ≈ 4 min** (2 replicas start in about 2 min, the load test takes about 1 min, and the metrics waits 2 × 20 s), **01 ≈ 3 min**, **02 ≈ 9 min** (about 4 min of training), **00 ≈ 4 min**. The safest live piece is 03. It needs only the adapter and `eval` from 02, which are already there.
+- Before re-running 02 live: move `/mnt/cluster_storage/vlm-shot-descriptions/runs/shots-lora` and `.../eval` aside. A reused `RunConfig` name auto-resumes the finished run instead of training, and `write_parquet` appends to `eval`.
+- Before re-running 00: move `scenes/` and `videos/` aside, because `write_parquet` appends.
 
 ## 02 · Fine-tune results
 
@@ -75,7 +83,21 @@ For the customer: fine-tuning makes Qwen write in *your* schema and house style.
   The fine-tuned answers are shorter (3,982 vs 5,114 output tokens), and LoRA adds about 4 ms per output token.
 - **Server-side metrics** (Ray's metrics endpoint, `model_name="shots"`): run 1 scraped right after the load test and undercounted (74 requests). Ray exports metrics about every 10 s, so run 2 waits 20 s before scraping.
 
-**Run 2** (started 02:01 ET): adds the similarity line and the 20 s wait.
+**Run 3: the final version (executed and committed as `0cccf0ca`).** 02:09 → 02:13 ET, no errors. It adds the per-field similarity line and reports server metrics as the change across the load test. Run 2 had shown 204 requests, because Ray's metrics agent still held the counters of run 1's shut-down replicas; taking the difference cancels them.
+
+| served vs batch (same held-out shot) | identical | title | activities | props | mood | editing |
+|---|---|---|---|---|---|---|
+| base | no | 1.00 | 0.56 | 0.62 | 1.00 | 0.50 |
+| fine-tuned (LoRA) | no | 1.00 | 1.00 | 1.00 | 1.00 | 0.56 |
+
+(ROUGE-L between the served and batch answers)
+
+| load test (client) | requests | TTFT p50 / p90 | TPOT p50 | output tokens/s |
+|---|---|---|---|---|
+| base | 50 | 0.27 s / 0.67 s | 29.7 ms | 239 |
+| fine-tuned (LoRA) | 50 | 0.27 s / 0.53 s | 34.7 ms | 190 |
+
+Server side (Ray metrics, `model_name="shots"`, change across the load test): **100 requests, mean TTFT 0.29 s, mean TPOT 37.1 ms, 103,248 prompt tokens (1,032 per request, the same as in training), 9,168 generated tokens**, exactly the client-side total (5,107 + 4,061).
 
 ## 01 · Shot detection + batch results
 
