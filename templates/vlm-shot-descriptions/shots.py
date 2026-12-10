@@ -131,16 +131,20 @@ def rouge_l(a: str, b: str) -> float:
     return 2 * lcs[-1][-1] / (len(a) + len(b)) if a or b else 1.0  # two empty answers match
 
 
+def parse(answer: str) -> dict:
+    """A model answer as a dict; Qwen3.5 wraps JSON in ```json fences. {} if it is not valid JSON."""
+    try:
+        return json.loads(answer.strip().removeprefix("```json").removesuffix("```"))
+    except json.JSONDecodeError:
+        return {}
+
+
 def score(prediction: str, target: str) -> dict:
     """JSON validity, ROUGE-L per field against the label, and how many list items the answer has."""
-    target = json.loads(target)
-    try:
-        pred = json.loads(prediction.strip().removeprefix("```json").removesuffix("```"))
-    except json.JSONDecodeError:
-        pred = {}
+    pred, target = parse(prediction), parse(target)
     text = lambda value: " ".join(map(str, value)) if isinstance(value, list) else str(value)
     return {
         "json_valid": float(bool(pred)),
-        **{field: rouge_l(text(pred.get(field, "")), text(target[field])) for field in FIELDS},
+        **{field: rouge_l(text(pred.get(field, "")), text(target.get(field, ""))) for field in FIELDS},
         "list_items": sum(len(pred.get(field, [])) for field in ("activities", "props", "editing")),
     }
