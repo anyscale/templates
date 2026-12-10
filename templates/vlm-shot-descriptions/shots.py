@@ -10,7 +10,7 @@ import av
 import cv2
 import numpy as np
 
-MODEL_ID = "Qwen/Qwen3.5-9B"  # trains on a 48 GB GPU with flash-linear-attention; Qwen/Qwen3-VL-8B-Instruct also works
+MODEL_ID = "Qwen/Qwen3-VL-8B-Instruct"  # Qwen/Qwen3.5-9B also works: add flash-linear-attention to train it on a 48 GB GPU (RESULTS.md)
 STORAGE = "/mnt/cluster_storage/vlm-shot-descriptions"  # shared by every node
 ADAPTERS = os.environ["ANYSCALE_ARTIFACT_STORAGE"] + "/vlm-shot-descriptions/adapters"
 ADAPTER_NAME = "shots-lora"
