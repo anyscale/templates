@@ -26,6 +26,9 @@ PROMPT = (
 )
 FIELDS = ["title", "activities", "props", "mood", "editing"]
 
+# Same sampling for batch (Ray Data LLM) and online (Ray Serve LLM), so the same clip gets the same answer.
+SAMPLING = {"temperature": 0, "max_tokens": 512, "repetition_penalty": 1.05}
+
 
 def frames_at(video_path: str, times) -> list:
     """RGB frames at the given times (seconds), with the longest side resized to SIDE."""
@@ -129,13 +132,15 @@ def rouge_l(a: str, b: str) -> float:
 
 
 def score(prediction: str, target: str) -> dict:
-    """JSON validity, share of the 5 fields present, ROUGE-L against the label."""
+    """JSON validity, ROUGE-L per field against the label, and how many list items the answer has."""
+    target = json.loads(target)
     try:
         pred = json.loads(prediction.strip().removeprefix("```json").removesuffix("```"))
     except json.JSONDecodeError:
-        return {"json_valid": 0.0, "field_match": 0.0, "rouge_l": rouge_l(prediction, target)}
+        pred = {}
+    text = lambda value: " ".join(map(str, value)) if isinstance(value, list) else str(value)
     return {
-        "json_valid": 1.0,
-        "field_match": sum(k in pred for k in FIELDS) / len(FIELDS),
-        "rouge_l": rouge_l(json.dumps(pred), target),
+        "json_valid": float(bool(pred)),
+        **{field: rouge_l(text(pred.get(field, "")), text(target[field])) for field in FIELDS},
+        "list_items": sum(len(pred.get(field, [])) for field in ("activities", "props", "editing")),
     }
