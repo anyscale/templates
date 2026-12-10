@@ -14,7 +14,28 @@ Status: IN PROGRESS. This file is updated as each step finishes.
 
 ## 02 · Fine-tune results
 
-(filled in when the notebook finishes)
+**Run 1** (00:57 → 01:08 ET, executed and committed as `2b5592ab`): 2 epochs, 726 steps per worker on 2 L40S, about 0.5 s per step, final train loss 0.42. Training itself took about 6 minutes. The whole notebook took 11 minutes, including the "before" run, the adapter copy and the eval.
+
+Run 1 on the 50 held-out scenes (same prompt, greedy decoding):
+
+| | json_valid | title | activities | props | mood | editing | list items |
+|---|---|---|---|---|---|---|---|
+| base | 1.00 | 0.10 | 0.12 | 0.16 | 0.01 | 0.09 | 9.4 |
+| fine-tuned | 0.96 | **0.19** | 0.11 | 0.10 | **0.13** | 0.09 | **3.9** |
+| label | | | | | | | 5.0 |
+
+(field columns = ROUGE-L against the Gemini label; list items = activities + props + editing items per answer)
+
+What this shows:
+- **Fine-tuning moved the schema and style to the labels.** Titles and mood words moved toward the label wording (title ROUGE-L doubled, mood went from 0.01 to 0.13). The answer length moved from 9 list items to 4 (labels: 5), with one-sentence activities, one-word moods such as "Excited", and editing notes such as "Fast cuts…, upbeat music".
+- **Content fields did not improve, and props got worse.** The FineVideo labels were written by Gemini from video **and audio** (narration, music, names). A model that sees 16 frames cannot learn those facts. It learns to *guess* them. Example: for a Sydney aerial shot, the fine-tuned model listed Bondi Beach and the Blue Mountains, which are not in the shot.
+- **2 of 50 fine-tuned answers were not valid JSON:** greedy repetition loops ("transition to a new video", "transition to a new video", …) that ran into `max_tokens`.
+
+**Run 2** (started 01:30 ET): the same training, plus two changes based on run 1:
+1. `shots.SAMPLING` adds `repetition_penalty=1.05` (Qwen3-VL's default is 1.0), against the loops. Batch and serve share this dict, so the served answer still matches the batch answer.
+2. The score table reports ROUGE-L per field and list items, with a `label` reference row, instead of a single ROUGE-L over the whole JSON. The single number hid the real story (style moved, content did not).
+
+For the customer: fine-tuning makes Qwen write in *your* schema and house style. To also learn content the labels got from audio, give the model the same inputs (for example the transcript), or keep only the visual facts in the labels.
 
 ## 03 · Serve results
 
