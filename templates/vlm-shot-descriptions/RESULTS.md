@@ -6,7 +6,7 @@ Status: IN PROGRESS. This file is updated as each step finishes.
 
 | Step | Notebook | Status | Notes |
 |---|---|---|---|
-| Data prep | `00_prepare_data.ipynb` | done, outputs saved | 7 FineVideo shards; 198 videos → 947 scenes (726 train / 107 val / 114 test), split by video |
+| Data prep | `00_prepare_data.ipynb` | done, outputs saved (2nd run) | 7 FineVideo shards; 198 videos → 947 scenes (726 train / 107 val / 114 test), split by video. Run again after the portrait-frame fix. |
 | Model go/no-go | (dev smoke test) | done | Both passed the 3 gates. Qwen3.5-9B was chosen first, then dropped: out of memory in 2-GPU DDP training. **Qwen3-VL-8B-Instruct is the model.** |
 | Fine-tune | `02_finetune.ipynb` | running | |
 | Serve | `03_serve.ipynb` | pending | |
@@ -31,6 +31,15 @@ Notes:
 - Qwen3.5 has a thinking mode that is on by default. Every path still turns it off (Qwen3-VL ignores the flag), so swapping back needs no other change: `enable_thinking=False` (training chat template, `chat_template_stage` in Ray Data LLM, `chat_template_kwargs` in Serve requests).
 - transformers runs the Qwen3.5 linear-attention layers with its reference PyTorch kernels (`flash-linear-attention` and `causal-conv1d` are not installed). That is correct but slower and uses more memory. We did not add those packages, to keep the stack to the stock `ray-llm` image plus `peft`.
 - One example is 16 frames at 448×252 → about 1,030 prompt tokens (about 1,000 of them video) plus 100 to 300 answer tokens.
+
+## Dev checks run before the real notebooks
+
+| Check | Result |
+|---|---|
+| Ray Data LLM on video clips (02 "before" cells, Qwen3-VL-8B, LoRA enabled, 3 shots) | pass, 243 s including engine start-up; previews rendered |
+| Same check with Qwen3.5-9B | stalled in vLLM LoRA setup for 30 min, then stopped |
+| 2-worker DDP + forced crash at step 15 + resume (02 training cells, 40 rows) | running |
+| PySceneDetect in its own `runtime_env` (01 cells, 2 raw videos) | running |
 
 ## Decisions and fallbacks
 
