@@ -68,4 +68,5 @@ Notes:
 - **FineVideo timestamps:** about 22% of scenes end at or after the last decoded frame. `shots.frames_at` clamps sample times to 1 s before the end (one line).
 - **No `accelerator_type`:** the cluster has one GPU type, so the notebooks ask for plain GPUs. The same notebooks run on the GCP config (A100 40 GB).
 - **HF token:** FineVideo is gated. The token was put on the head node as `~/.cache/huggingface/token`, not as a workspace env var. Only the head downloads the dataset, and the Qwen weights are public.
-- **Parent template files** (`notebooks/`, `scripts/`, `src/`, `job_config.yaml`, `requirements_ft.txt`) are still in the folder for now. They will be moved (not deleted) to `_parent_catalog/` after 02 and 03 are done.
+- **Parent template files** (`notebooks/`, `scripts/`, `src/`, `job_config.yaml`, `requirements_ft.txt`, the old `requirements.txt`) were moved, not deleted, to `_parent_catalog/`. The dev-check scripts behind the table above are in `_dev_checks/`. `requirements.txt` is now just `peft==0.22.0`, the only package the template adds to the `ray-llm` image.
+- **Executed notebooks keep their outputs.** The repo's pre-commit hook `clear-notebook-outputs` strips outputs, so don't run `pre-commit run --all-files` on this branch before the demo. Clear the outputs only when the template goes to `main`.
