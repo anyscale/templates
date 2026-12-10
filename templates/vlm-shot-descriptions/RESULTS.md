@@ -45,7 +45,17 @@ What this shows:
 
 The repetition loops were gone (100% valid JSON), and props and editing moved toward the labels. But **31 of 50 fine-tuned titles were placeholders** ("Scene 1", "Scene 8"). A dev check (`_dev_checks/dev_sampling.py`) ran the same adapter with `repetition_penalty` 1.0 and 1.05: 66% placeholder titles both times. So the penalty is not the cause, and it stays at 1.05. The cause is the labels: 51 of 726 training labels have a placeholder title, 118 have empty props, 68 empty activities and 78 empty editing. LoRA copied those patterns, and different runs lock onto different ones.
 
-**Run 3** (started 01:46 ET): `02` trains on clean labels only. A one-line Ray Data `filter` drops scenes with a placeholder title or any empty list, which keeps 471 of 726. The eval set is unchanged.
+**Run 3: the demo version (LOCKED, executed and committed as `94aa7912`).** 01:46 → 01:55 ET. `02` trains on clean labels only: a one-line Ray Data `filter` drops scenes with a placeholder title or any empty list, which keeps 471 of 726. 2 epochs, 470 steps per worker. The eval set is unchanged.
+
+| | json_valid | title | activities | props | mood | editing | list items |
+|---|---|---|---|---|---|---|---|
+| base | 1.00 | 0.10 | 0.25 | 0.19 | 0.01 | 0.08 | 8.7 |
+| fine-tuned | 1.00 | **0.24** | 0.11 | 0.11 | **0.09** | 0.08 | **4.3** |
+| label | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 5.0 |
+
+- No placeholder titles. The top fine-tuned titles are "Introduction", "Introduction to the Problem" and "Benefits of Exercise", in the labels' style.
+- The three showcase shots read like the labels and stay grounded in the frames. On the Sydney aerial, run 3 writes `"props": ["Sydney Opera House"]` and `"editing": ["Smooth transition from black screen to aerial footage.", "Slow zoom into the Sydney Opera House."]`. Run 1 had made up Bondi Beach and the Blue Mountains for that shot.
+- ROUGE-L for activities and props is lower than base because the fine-tuned answers are short. They now have 4.3 list items, about the labels' 5.0, against the base model's 8.7. ROUGE-L rewards shared words, and a long list of guesses shares more words with a long label sentence. Read those two columns together with the list-items column.
 
 For the customer: fine-tuning makes Qwen write in *your* schema and house style. Label quality limits it: the model copies the labels' quirks too (placeholder titles, empty lists), so clean the labels first. To also learn content the labels got from audio, give the model the same inputs (for example the transcript), or keep only the visual facts in the labels.
 
