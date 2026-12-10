@@ -82,7 +82,7 @@ TEACHER_N_ROWS = int(os.environ.get("TEACHER_N_ROWS", 10_000))
 N_ROWS = int(os.environ.get("N_ROWS", TEACHER_N_ROWS))
 SEED = int(os.environ.get("SEED", 42))
 
-BASE_DIR = "/mnt/cluster_storage/vlm-distillation-catalog-enrichment"
+BASE_DIR = "/mnt/cluster_storage/vlm-shot-descriptions"
 TEACHER_PARQUET     = f"{BASE_DIR}/teacher_7b_enriched_{TEACHER_N_ROWS}.parquet"
 SFT_CACHE_PATH      = f"{BASE_DIR}/sft_cache_{N_ROWS}.parquet"
 ADAPTER_OUTPUT_DIR  = f"{BASE_DIR}/qwen25vl_3b_enrichment_lora_{N_ROWS}"

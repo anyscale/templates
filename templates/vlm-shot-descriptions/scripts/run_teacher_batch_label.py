@@ -63,9 +63,9 @@ BATCH_SIZE = 16          # rows fed to each replica per step; smaller for VLMs
 CONCURRENCY = 4          # one replica per L4 on a g6.12xlarge (4× L4) node.
                          # Set (min, max) for autoscaling, e.g. (1, 4).
 
-BASE_DIR = "/mnt/cluster_storage/vlm-distillation-catalog-enrichment"   # per-user persistent NFS — survives cluster
+BASE_DIR = "/mnt/cluster_storage/vlm-shot-descriptions"   # per-user persistent NFS — survives cluster
                                   # teardown AND is private to the submitting user.
-                                  # Use /mnt/cluster_storage/vlm-distillation-catalog-enrichment instead if teammates
+                                  # Use /mnt/cluster_storage/vlm-shot-descriptions instead if teammates
                                   # in the same project need to read these outputs.
 HF_PATH = f"hf://datasets/McAuley-Lab/Amazon-Reviews-2023/raw_meta_{CATEGORY}"
 CACHE_PATH = f"{BASE_DIR}/catalog_{CATEGORY}_{N_ROWS}.parquet"
@@ -346,7 +346,7 @@ def main():
     # ── PREVIEW — print a few enriched rows to the job log ──
     # Reads from the just-written parquet (NOT the lazy `ds`) so we don't
     # re-execute the GPU pipeline for the preview. If the cluster's
-    # /mnt/cluster_storage/vlm-distillation-catalog-enrichment gets blown away after the job, at least the
+    # /mnt/cluster_storage/vlm-shot-descriptions gets blown away after the job, at least the
     # sample rows live forever in the captured job logs.
     print("\n[preview] sample enriched rows:")
     for row in ray.data.read_parquet(OUTPUT_PATH).take(limit=4):

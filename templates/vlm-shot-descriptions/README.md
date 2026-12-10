@@ -1,6 +1,6 @@
 # VLM teacher-student distillation for ecommerce catalogs
 
-<a href="https://console.anyscale.com/register/ha?render_flow=ray&utm_source=ray_docs&utm_medium=docs&utm_campaign=vlm-distillation-catalog-enrichment&redirectTo=/v2/template-preview/vlm-distillation-catalog-enrichment">
+<a href="https://console.anyscale.com/register/ha?render_flow=ray&utm_source=ray_docs&utm_medium=docs&utm_campaign=vlm-shot-descriptions&redirectTo=/v2/template-preview/vlm-shot-descriptions">
 <img src="https://raw.githubusercontent.com/ray-project/ray/c34b74c22a9390aa89baf80815ede59397786d2e/doc/source/_static/img/run-on-anyscale.svg" alt="Run on Anyscale">
 </a>
 <br></br>
@@ -91,7 +91,7 @@ The deep dive: [`notebooks/01_teacher_batch_label.ipynb`](notebooks/01_teacher_b
 # Inspect a sample row of the teacher output.
 import pyarrow.parquet as pq
 
-teacher_path = f"/mnt/cluster_storage/vlm-distillation-catalog-enrichment/teacher_7b_enriched_{TEACHER_N_ROWS}.parquet"
+teacher_path = f"/mnt/cluster_storage/vlm-shot-descriptions/teacher_7b_enriched_{TEACHER_N_ROWS}.parquet"
 tbl = pq.read_table(teacher_path)
 print(f"rows: {tbl.num_rows}")
 print(f"schema: {tbl.schema.names}")
@@ -118,7 +118,7 @@ The deep dive: [`notebooks/02_distill_student_lora.ipynb`](notebooks/02_distill_
 # Inspect the adapter.
 from pathlib import Path
 
-adapter_dir = Path(f"/mnt/cluster_storage/vlm-distillation-catalog-enrichment/qwen25vl_3b_enrichment_lora_{N_ROWS}")
+adapter_dir = Path(f"/mnt/cluster_storage/vlm-shot-descriptions/qwen25vl_3b_enrichment_lora_{N_ROWS}")
 print(f"adapter dir: {adapter_dir}")
 for p in sorted(adapter_dir.rglob("*"))[:10]:
     print(f"  {p.relative_to(adapter_dir)}")
@@ -145,7 +145,7 @@ The deep dive: [`notebooks/03_enrich_and_embed.ipynb`](notebooks/03_enrich_and_e
 # Inspect a sample row of the final output.
 import pyarrow.parquet as pq
 
-out_path = f"/mnt/cluster_storage/vlm-distillation-catalog-enrichment/enc_vlm_enriched_with_embeddings_{N_ROWS}.parquet"
+out_path = f"/mnt/cluster_storage/vlm-shot-descriptions/enc_vlm_enriched_with_embeddings_{N_ROWS}.parquet"
 tbl = pq.read_table(out_path)
 print(f"rows: {tbl.num_rows}")
 print(f"schema: {tbl.schema.names}")
@@ -174,6 +174,6 @@ Remove the cached parquets, adapters, and intermediate checkpoints from cluster 
 ```python
 import shutil
 
-shutil.rmtree("/mnt/cluster_storage/vlm-distillation-catalog-enrichment", ignore_errors=True)
+shutil.rmtree("/mnt/cluster_storage/vlm-shot-descriptions", ignore_errors=True)
 print("cluster storage cleared")
 ```

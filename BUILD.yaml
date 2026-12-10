@@ -594,15 +594,15 @@
     timeout_in_sec: 1800
 
 # owner: @geoff-counihan
-- name: vlm-distillation-catalog-enrichment
-  dir: templates/vlm-distillation-catalog-enrichment
+- name: vlm-shot-descriptions
+  dir: templates/vlm-shot-descriptions
   cluster_env:
     image_uri: anyscale/ray-llm:2.55.1-py311-cu128
   compute_config:
-    AWS: configs/vlm-distillation-catalog-enrichment/aws.yaml
-    GCP: configs/vlm-distillation-catalog-enrichment/gce.yaml
+    AWS: configs/vlm-shot-descriptions/aws.yaml
+    GCP: configs/vlm-shot-descriptions/gce.yaml
   test:
-    tests_path: tests/vlm-distillation-catalog-enrichment/
+    tests_path: tests/vlm-shot-descriptions/
     command: bash tests.sh
     timeout_in_sec: 3600
 

@@ -131,7 +131,7 @@ FETCH_CONCURRENCY = 16
 # CPU PROCESS (SigLIP image processor + text tokenizer). CPU bound.
 PROCESS_CONCURRENCY = 8
 
-BASE_DIR = "/mnt/cluster_storage/vlm-distillation-catalog-enrichment"
+BASE_DIR = "/mnt/cluster_storage/vlm-shot-descriptions"
 HF_PATH = f"hf://datasets/McAuley-Lab/Amazon-Reviews-2023/raw_meta_{CATEGORY}"
 CACHE_PATH = f"{BASE_DIR}/catalog_{CATEGORY}_{N_ROWS}.parquet"
 CHECKPOINT_PATH = f"{BASE_DIR}/enc_vlm_emb_enrich_{N_ROWS}_checkpoint"
@@ -269,7 +269,7 @@ def _normalize_amazon_row(row):
 
 
 def build_catalog():
-    # Cache check: /mnt/cluster_storage/vlm-distillation-catalog-enrichment is per-user persistent, so once we've
+    # Cache check: /mnt/cluster_storage/vlm-shot-descriptions is per-user persistent, so once we've
     # built the catalog at this (CATEGORY, N_ROWS) we never need to redo the
     # HF read + URL HEAD checks. Saves ~10 min/run for 10K rows.
     if os.path.exists(CACHE_PATH):
@@ -323,7 +323,7 @@ def fetch_and_resize(batch):
             r = requests.get(
                 batch["image_url"][i],
                 timeout=FETCH_TIMEOUT_S,
-                headers={"User-Agent": "vlm-distillation-catalog-enrichment/1.0"},
+                headers={"User-Agent": "vlm-shot-descriptions/1.0"},
             )
             if r.status_code != 200:
                 continue
