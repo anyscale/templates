@@ -17,7 +17,7 @@ ADAPTER_NAME = "shots-lora"
 
 # One clip = 16 frames written at 2 fps. Qwen samples video at 2 fps by default,
 # so training, Ray Data LLM and Ray Serve LLM all see exactly these 16 frames.
-N_FRAMES, FPS, WIDTH = 16, 2, 448
+N_FRAMES, FPS, SIDE = 16, 2, 448  # SIDE: longest side of a frame, in pixels
 
 PROMPT = (
     "Describe this video shot. Return only a JSON object with these keys: "
@@ -28,7 +28,7 @@ FIELDS = ["title", "activities", "props", "mood", "editing"]
 
 
 def frames_at(video_path: str, times) -> list:
-    """RGB frames at the given times (seconds), resized to WIDTH."""
+    """RGB frames at the given times (seconds), with the longest side resized to SIDE."""
     cap = cv2.VideoCapture(video_path)
     last = cap.get(cv2.CAP_PROP_FRAME_COUNT) / cap.get(cv2.CAP_PROP_FPS) - 1  # some annotations run past the last frame
     frames = []
@@ -36,7 +36,8 @@ def frames_at(video_path: str, times) -> list:
         cap.set(cv2.CAP_PROP_POS_MSEC, t * 1000)
         frame = cap.read()[1]
         h, w = frame.shape[:2]
-        frame = cv2.resize(frame, (WIDTH, WIDTH * h // w // 2 * 2))  # H.264 needs an even height
+        scale = SIDE / max(h, w)  # same token budget for landscape and portrait video
+        frame = cv2.resize(frame, (round(w * scale) // 2 * 2, round(h * scale) // 2 * 2))  # H.264 needs even sizes
         frames.append(cv2.cvtColor(frame, cv2.COLOR_BGR2RGB))
     return frames
 

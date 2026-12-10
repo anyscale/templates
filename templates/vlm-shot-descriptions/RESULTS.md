@@ -7,12 +7,12 @@ Status: IN PROGRESS. This file is updated as each step finishes.
 | Step | Notebook | Status | Notes |
 |---|---|---|---|
 | Data prep | `00_prepare_data.ipynb` | done, outputs saved | 7 FineVideo shards; 198 videos → 947 scenes (726 train / 107 val / 114 test), split by video |
-| Model go/no-go | (dev smoke test) | done | Qwen3.5-9B passed all 3 gates; chosen |
+| Model go/no-go | (dev smoke test) | done | Both passed the 3 gates. Qwen3.5-9B was chosen first, then dropped: out of memory in 2-GPU DDP training. **Qwen3-VL-8B-Instruct is the model.** |
 | Fine-tune | `02_finetune.ipynb` | running | |
 | Serve | `03_serve.ipynb` | pending | |
 | Shot detection + batch | `01_batch_baseline.ipynb` | pending | |
 
-## Model choice: Qwen/Qwen3.5-9B
+## Model choice: Qwen/Qwen3-VL-8B-Instruct (fallback from Qwen3.5-9B)
 
 The plan: try Qwen3.5-9B first, and fall back to Qwen3-VL-8B-Instruct if any gate fails within 30 min. Both models were tested in parallel, one L40S each (dev smoke test, about 10 min).
 
@@ -25,8 +25,10 @@ The plan: try Qwen3.5-9B first, and fall back to Qwen3-VL-8B-Instruct if any gat
 | (c) vLLM loads the LoRA adapter | pass | pass |
 | peak GPU memory, 1 training example | 41.2 GB | 32.6 GB |
 
+**Why the fallback:** Qwen3.5-9B passed every gate on one GPU, but the first 2-worker DDP run went out of memory on rank 1 (44.45 of 44.47 GiB in use). One example already peaked at 41.2 GB, because transformers runs Qwen3.5's linear-attention layers with reference PyTorch kernels. DDP buffers and longer answers pushed it over. Qwen3-VL-8B uses standard attention, peaks at 32.6 GB, and trains faster. It is also most likely the "8B" model the customer's team evaluated. A second problem: in Ray Data LLM with `enable_lora=True`, the Qwen3.5 vLLM engine loaded and compiled, then stalled for 30 min after "Using default LoRA kernel configs" and never processed a row. Plain `vllm.LLM(enable_lora=True)` had worked in the smoke test. This was not investigated further. Ways to bring Qwen3.5 back: install `flash-linear-attention` and `causal-conv1d`, or use fewer or smaller frames. Swapping back is one line (`MODEL_ID` in `shots.py`).
+
 Notes:
-- Qwen3.5 has a thinking mode that is on by default. Every path turns it off with `enable_thinking=False` (training chat template, `chat_template_stage` in Ray Data LLM, `chat_template_kwargs` in Serve requests).
+- Qwen3.5 has a thinking mode that is on by default. Every path still turns it off (Qwen3-VL ignores the flag), so swapping back needs no other change: `enable_thinking=False` (training chat template, `chat_template_stage` in Ray Data LLM, `chat_template_kwargs` in Serve requests).
 - transformers runs the Qwen3.5 linear-attention layers with its reference PyTorch kernels (`flash-linear-attention` and `causal-conv1d` are not installed). That is correct but slower and uses more memory. We did not add those packages, to keep the stack to the stock `ray-llm` image plus `peft`.
 - One example is 16 frames at 448×252 → about 1,030 prompt tokens (about 1,000 of them video) plus 100 to 300 answer tokens.
 
