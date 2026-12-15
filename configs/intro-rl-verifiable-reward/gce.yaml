@@ -1,0 +1,14 @@
+head_node:
+  instance_type: n2-standard-8
+  resources:
+    CPU: 0
+worker_nodes:
+- name: gpu-a100
+  instance_type: a2-highgpu-1g
+  min_nodes: 0
+  max_nodes: 1
+- name: gpu-4xl4
+  instance_type: g2-standard-48-nvidia-l4-4
+  min_nodes: 0
+  max_nodes: 1
+enable_cross_zone_scaling: true
