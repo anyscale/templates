@@ -1,0 +1,9 @@
+# Kept out of the working_dir that Ray ships to every worker (same syntax as .gitignore).
+SkyRL/.git/
+SkyRL/.venv/
+SkyRL/docs/
+logs/
+figures/
+.git/
+*.ipynb
+__pycache__/

@@ -449,6 +449,22 @@
     command: bash tests.sh
     timeout_in_sec: 3600
 
+# owner: @jessica
+- name: intro-rl-verifiable-reward
+  owner_team: llm
+  dir: templates/intro-rl-verifiable-reward
+  cluster_env:
+    byod:
+      docker_image: novaskyai/skyrl-train-ray-2.57.0-py3.12-cu13.0
+      ray_version: 2.57.0
+  compute_config:
+    GCP: configs/intro-rl-verifiable-reward/gce.yaml
+    AWS: configs/intro-rl-verifiable-reward/aws.yaml
+  test:
+    tests_path: tests/intro-rl-verifiable-reward/
+    command: bash tests.sh
+    timeout_in_sec: 3600
+
 # owner: @aydin
 - name: groot-ray-serve
   owner_team: ray-serve

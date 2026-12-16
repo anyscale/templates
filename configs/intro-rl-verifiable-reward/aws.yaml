@@ -1,0 +1,14 @@
+head_node:
+  instance_type: m5.2xlarge
+  resources:
+    CPU: 0
+worker_nodes:
+- name: gpu-l40s
+  instance_type: g6e.8xlarge
+  min_nodes: 0
+  max_nodes: 1
+- name: gpu-4xl4
+  instance_type: g6.24xlarge
+  min_nodes: 0
+  max_nodes: 1
+enable_cross_zone_scaling: true
