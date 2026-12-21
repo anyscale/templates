@@ -1,0 +1,72 @@
+# KubeRay RayJob that runs data_batch_inference.py, the pipeline from data.ipynb, on an
+# Anyscale cloud that runs on your own KubeRay cluster through Anyscale KubeRay Connect.
+#
+#   kubectl create configmap intro-ray-data-code --from-file=data_batch_inference.py -n anyscale-connector
+#   anyscale apply -f data-rayjob.yaml --cloud <your-kuberay-cloud>   # or: kubectl apply -f data-rayjob.yaml
+apiVersion: ray.io/v1
+kind: RayJob
+metadata:
+  name: intro-ray-data-batch-inference
+  # A namespace that your Anyscale cloud tracks.
+  namespace: anyscale-connector
+spec:
+  # The script comes from the ConfigMap that the head pod mounts (see volumes).
+  entrypoint: python /home/ray/intro-ray-data/data_batch_inference.py
+
+  # Ray installs these on every node before the job starts. They're the CPU builds of the
+  # torch versions in requirements.txt, which are a fraction of the size of the CUDA builds.
+  runtimeEnvYAML: |
+    pip:
+      - --extra-index-url https://download.pytorch.org/whl/cpu
+      - torch==2.13.0+cpu
+      - torchvision==0.28.0+cpu
+
+  # Delete the Ray cluster 60 seconds after the job finishes.
+  shutdownAfterJobFinishes: true
+  ttlSecondsAfterFinished: 60
+
+  rayClusterSpec:
+    rayVersion: "2.59.0"
+    headGroupSpec:
+      # The head node runs the driver script. Ray Data tasks and actors run on workers.
+      rayStartParams:
+        num-cpus: "0"
+      template:
+        spec:
+          containers:
+            - name: ray-head
+              image: anyscale/ray:2.59.0-slim-py312-cu129
+              resources:
+                requests:
+                  cpu: "1"
+                  memory: 4Gi
+                limits:
+                  cpu: "2"
+                  memory: 4Gi
+              volumeMounts:
+                - name: code
+                  mountPath: /home/ray/intro-ray-data
+          volumes:
+            - name: code
+              configMap:
+                name: intro-ray-data-code
+    workerGroupSpecs:
+      - groupName: workers
+        replicas: 1
+        minReplicas: 1
+        maxReplicas: 1
+        rayStartParams: {}
+        template:
+          spec:
+            containers:
+              - name: ray-worker
+                image: anyscale/ray:2.59.0-slim-py312-cu129
+                # Ray sets the worker's CPU count from the CPU limit: 2 CPUs, one for the
+                # classifier actor and one for the read and transform tasks.
+                resources:
+                  requests:
+                    cpu: "1"
+                    memory: 4Gi
+                  limits:
+                    cpu: "2"
+                    memory: 4Gi
