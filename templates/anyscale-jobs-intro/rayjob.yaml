@@ -1,0 +1,81 @@
+# KubeRay RayJob version of job.yaml, for an Anyscale cloud that runs on your own
+# KubeRay cluster through Anyscale KubeRay Connect.
+#
+#   kubectl create configmap anyscale-jobs-intro-code --from-file=main.py -n anyscale-connector
+#   anyscale apply -f rayjob.yaml --cloud <your-kuberay-cloud>   # or: kubectl apply -f rayjob.yaml
+#
+# Each comment names the job.yaml field that the lines below it replace.
+apiVersion: ray.io/v1
+kind: RayJob
+metadata:
+  # name
+  name: anyscale-jobs-intro-example
+  # A namespace that your Anyscale cloud tracks.
+  namespace: anyscale-connector
+spec:
+  # entrypoint. main.py comes from the ConfigMap that the head pod mounts (see volumes).
+  entrypoint: python /home/ray/anyscale-jobs-intro/main.py
+
+  # requirements and env_vars
+  runtimeEnvYAML: |
+    pip:
+      - emoji==2.15.0
+    env_vars:
+      LOG_LEVEL: "INFO"
+      EXAMPLE_ENV_VAR: "production"
+
+  # max_retries
+  backoffLimit: 2
+
+  # An Anyscale job terminates its cluster when it finishes. These two fields do the same.
+  shutdownAfterJobFinishes: true
+  ttlSecondsAfterFinished: 60
+
+  # compute_config
+  rayClusterSpec:
+    rayVersion: "2.59.0"
+    headGroupSpec:
+      rayStartParams: {}
+      template:
+        spec:
+          containers:
+            - name: ray-head
+              # image_uri
+              image: anyscale/ray:2.59.0-slim-py313-cu129
+              # head_node.instance_type becomes a resource request
+              resources:
+                requests:
+                  cpu: "1"
+                  memory: 4Gi
+                limits:
+                  cpu: "2"
+                  memory: 4Gi
+              volumeMounts:
+                - name: code
+                  mountPath: /home/ray/anyscale-jobs-intro
+          volumes:
+            # working_dir. A RayJob can't upload local files, so the cluster reads
+            # main.py from a ConfigMap.
+            - name: code
+              configMap:
+                name: anyscale-jobs-intro-code
+    workerGroupSpecs:
+      - groupName: workers
+        # min_nodes and max_nodes. This example runs a fixed number of workers.
+        replicas: 1
+        minReplicas: 1
+        maxReplicas: 1
+        rayStartParams: {}
+        template:
+          spec:
+            containers:
+              - name: ray-worker
+                image: anyscale/ray:2.59.0-slim-py313-cu129
+                # worker_nodes.instance_type becomes a resource request
+                resources:
+                  requests:
+                    cpu: "1"
+                    memory: 4Gi
+                  limits:
+                    cpu: "2"
+                    memory: 4Gi
