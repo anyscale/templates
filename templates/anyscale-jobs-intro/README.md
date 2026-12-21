@@ -18,6 +18,7 @@ By the end of this tutorial, you'll be able to:
 3. Monitor job status and inspect logs
 4. Debug failing jobs and resubmit them
 5. Submit jobs programmatically using the Python SDK
+6. Run the same job on your own KubeRay cluster with a `RayJob` manifest
 
 ## What are Anyscale Jobs?
 
@@ -1102,6 +1103,178 @@ job_id = anyscale.job.submit(config)
 
 ---
 
+# Run the Job on KubeRay
+
+Everything so far ran on compute that Anyscale launches for you. If your Anyscale cloud runs on your own KubeRay cluster through [Anyscale KubeRay Connect](https://docs.anyscale.com/kuberay-connect), you describe the job as a KubeRay `RayJob` custom resource (CR) instead of a `job.yaml`. You apply the CR, KubeRay runs it in your cluster, and the job appears on the Anyscale **Jobs** page.
+
+This section assumes your cluster is already connected to an Anyscale cloud and that `kubectl` points at it. Run the commands from this template's directory.
+
+## From job.yaml to a RayJob
+
+`rayjob.yaml` in this template describes the same job as `job.yaml`:
+
+```yaml
+# KubeRay RayJob version of job.yaml, for an Anyscale cloud that runs on your own
+# KubeRay cluster through Anyscale KubeRay Connect.
+#
+#   kubectl create configmap anyscale-jobs-intro-code --from-file=main.py -n anyscale-connector
+#   anyscale apply -f rayjob.yaml --cloud <your-kuberay-cloud>   # or: kubectl apply -f rayjob.yaml
+#
+# Each comment names the job.yaml field that the lines below it replace.
+apiVersion: ray.io/v1
+kind: RayJob
+metadata:
+  # name
+  name: anyscale-jobs-intro-example
+  # A namespace that your Anyscale cloud tracks.
+  namespace: anyscale-connector
+spec:
+  # entrypoint. main.py comes from the ConfigMap that the head pod mounts (see volumes).
+  entrypoint: python /home/ray/anyscale-jobs-intro/main.py
+
+  # requirements and env_vars
+  runtimeEnvYAML: |
+    pip:
+      - emoji==2.15.0
+    env_vars:
+      LOG_LEVEL: "INFO"
+      EXAMPLE_ENV_VAR: "production"
+
+  # max_retries
+  backoffLimit: 2
+
+  # An Anyscale job terminates its cluster when it finishes. These two fields do the same.
+  shutdownAfterJobFinishes: true
+  ttlSecondsAfterFinished: 60
+
+  # compute_config
+  rayClusterSpec:
+    rayVersion: "2.59.0"
+    headGroupSpec:
+      rayStartParams: {}
+      template:
+        spec:
+          containers:
+            - name: ray-head
+              # image_uri
+              image: anyscale/ray:2.59.0-slim-py313-cu129
+              # head_node.instance_type becomes a resource request
+              resources:
+                requests:
+                  cpu: "1"
+                  memory: 4Gi
+                limits:
+                  cpu: "2"
+                  memory: 4Gi
+              volumeMounts:
+                - name: code
+                  mountPath: /home/ray/anyscale-jobs-intro
+          volumes:
+            # working_dir. A RayJob can't upload local files, so the cluster reads
+            # main.py from a ConfigMap.
+            - name: code
+              configMap:
+                name: anyscale-jobs-intro-code
+    workerGroupSpecs:
+      - groupName: workers
+        # min_nodes and max_nodes. This example runs a fixed number of workers.
+        replicas: 1
+        minReplicas: 1
+        maxReplicas: 1
+        rayStartParams: {}
+        template:
+          spec:
+            containers:
+              - name: ray-worker
+                image: anyscale/ray:2.59.0-slim-py313-cu129
+                # worker_nodes.instance_type becomes a resource request
+                resources:
+                  requests:
+                    cpu: "1"
+                    memory: 4Gi
+                  limits:
+                    cpu: "2"
+                    memory: 4Gi
+```
+
+The fields of `job.yaml` map to the RayJob as follows:
+
+| `job.yaml` | `rayjob.yaml` |
+|---|---|
+| `name` | `metadata.name` |
+| `entrypoint` | `spec.entrypoint` |
+| `image_uri` | `image` of the head and worker containers |
+| `working_dir` | No equivalent. The head pod mounts the code from a ConfigMap. |
+| `requirements` | `pip` in `spec.runtimeEnvYAML` |
+| `env_vars` | `env_vars` in `spec.runtimeEnvYAML` |
+| `compute_config` | `spec.rayClusterSpec`. Pod resources replace instance types, and `replicas` sets the number of workers. This example keeps one worker instead of scaling from one to five. |
+| `max_retries` | `spec.backoffLimit` |
+| `timeout_s` | `spec.activeDeadlineSeconds`, which this example doesn't set |
+
+The manifest uses the `anyscale-connector` namespace. If your Anyscale cloud tracks a different namespace, change it in `rayjob.yaml` and in the `kubectl` commands that follow.
+
+## Step 1: Give the Cluster Your Code
+
+`anyscale job submit` uploads your `working_dir`. A RayJob uploads nothing, so the code has to reach the cluster another way. For a single script, a ConfigMap is the simplest. Create one from `main.py` in the namespace that the RayJob runs in:
+
+```bash
+kubectl create configmap anyscale-jobs-intro-code --from-file=main.py -n anyscale-connector
+```
+
+`rayjob.yaml` mounts this ConfigMap on the head pod at `/home/ray/anyscale-jobs-intro`, which is where its entrypoint looks for `main.py`. For a larger project, build the code into the container image instead.
+
+## Step 2: Submit the RayJob
+
+You can submit the manifest with the Anyscale CLI or with `kubectl`. Both run the same RayJob.
+
+**Option 1: `anyscale apply`** sends the manifest to Anyscale, which creates the RayJob in your cluster:
+
+```bash
+anyscale apply -f rayjob.yaml --cloud <your-kuberay-cloud>
+```
+
+```text
+Submitted JOB 'anyscale-jobs-intro-example' (id: prodjob_..., state: PENDING).
+```
+
+`anyscale apply` is a beta command. If your CLI doesn't have it, upgrade the `anyscale` package.
+
+**Option 2: `kubectl apply`** creates the RayJob in your cluster directly, and Anyscale registers it as the cluster admits it:
+
+```bash
+kubectl apply -f rayjob.yaml
+```
+
+## Step 3: View the Job in the Anyscale Console
+
+Open the [Anyscale console](https://console.anyscale.com/), switch to your KubeRay cloud, and open **Jobs**. Select `anyscale-jobs-intro-example`:
+
+- The state moves from **Pending** to **Awaiting cluster**, then **Running**, then **Success**.
+- **Events** lists what happens in your cluster: the RayCluster that KubeRay creates, pod scheduling, and image pulls.
+- **Logs** shows the driver output, including the script's result: `Sum of squares (0-99): 328350`. The `(autoscaler)` lines that say no node types can fulfill the resource requests are expected: the script queues more tasks than this fixed-size cluster has CPUs.
+- In the jobs list, **Created by** shows who submitted a job with `anyscale apply`, and **Imported** for a job that was applied with `kubectl`.
+
+## Rerun and Clean Up
+
+- **Rerun with `anyscale apply`:** Run the same command again. Anyscale adds a unique suffix to the RayJob's name in your cluster, so every run creates a new RayJob.
+- **Rerun with `kubectl apply`:** A RayJob runs once, so applying the manifest again doesn't start a new run. Delete the RayJob, then apply it again:
+
+  ```bash
+  kubectl delete rayjob anyscale-jobs-intro-example -n anyscale-connector
+  kubectl apply -f rayjob.yaml
+  ```
+
+- **Stop a job early:** For a job that you submitted with `anyscale apply`, select **Terminate** on the job's page. For a job that you applied with `kubectl`, delete the RayJob. The console disables **Terminate** for that job because your cluster manages it.
+- **Clean up:** The RayJob deletes its Ray cluster one minute after the job finishes. The finished RayJob and the ConfigMap stay in your cluster until you delete them. Deleting a finished RayJob doesn't remove the job from the Anyscale console.
+
+  ```bash
+  kubectl get rayjobs -n anyscale-connector
+  kubectl delete rayjob <rayjob-name> -n anyscale-connector
+  kubectl delete configmap anyscale-jobs-intro-code -n anyscale-connector
+  ```
+
+---
+
 # Summary & Next Steps
 
 Congratulations! You've learned the complete Anyscale Jobs workflow:
@@ -1133,6 +1306,11 @@ Congratulations! You've learned the complete Anyscale Jobs workflow:
 - Terminated running jobs
 - Implemented timeout safety
 - Understood job lifecycle and cleanup
+
+✅ **KubeRay**
+- Translated `job.yaml` into a `RayJob` manifest
+- Submitted it with `anyscale apply` or `kubectl apply`
+- Viewed the job in the Anyscale console
 
 ## Key Takeaways
 
